@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deploy Guide — Panduan Deploy Website</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1117;
+    --surface2: #161b22;
+    --border: #21262d;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --vps: #ff7b54;
+    --docker: #2496ed;
+    --aws: #ff9900;
+    --gcp: #4285f4;
+    --azure: #0078d4;
+    --cloud: #00d4aa;
+    --done: #3fb950;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative; z-index: 1;
+    padding: 4rem 2rem 3rem;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero-label {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: .72rem;
+    color: var(--done);
+    border: 1px solid var(--done);
+    padding: .2rem .7rem;
+    border-radius: 4px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 1.2rem;
+    opacity: .8;
+  }
+  .hero h1 {
+    font-size: clamp(2rem, 6vw, 4rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1px;
+  }
+  .hero h1 span {
+    background: linear-gradient(90deg, var(--vps), var(--docker), var(--cloud));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p {
+    margin-top: .9rem;
+    color: var(--muted);
+    font-size: 1rem;
+    font-family: var(--mono);
+  }
+
+  /* ── PROGRESS BAR ── */
+  .global-progress {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(8,12,16,.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: .7rem 2rem;
+    display: flex; align-items: center; gap: 1.2rem;
+  }
+  .global-progress .label {
+    font-family: var(--mono);
+    font-size: .75rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .global-progress .bar-wrap {
+    flex: 1; height: 4px;
+    background: var(--surface2);
+    border-radius: 99px; overflow: hidden;
+  }
+  .global-progress .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--vps), var(--docker), var(--cloud));
+    border-radius: 99px;
+    transition: width .4s ease;
+    width: 0%;
+  }
+  .global-progress .pct {
+    font-family: var(--mono);
+    font-size: .8rem;
+    color: var(--text);
+    min-width: 3rem;
+    text-align: right;
+  }
+
+  /* ── PLATFORM TABS ── */
+  .platforms {
+    position: relative; z-index: 1;
+    display: flex; gap: .5rem; flex-wrap: wrap;
+    padding: 2rem 2rem 0;
+    max-width: 1100px; margin: 0 auto;
+  }
+  .plat-btn {
+    padding: .55rem 1.3rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: .8rem;
+    cursor: pointer;
+    transition: all .2s;
+    display: flex; align-items: center; gap: .5rem;
+  }
+  .plat-btn:hover { border-color: currentColor; color: var(--text); }
+  .plat-btn.active { color: var(--text); }
+  .plat-btn[data-p="vps"].active   { border-color: var(--vps);    background: rgba(255,123,84,.08); }
+  .plat-btn[data-p="docker"].active{ border-color: var(--docker); background: rgba(36,150,237,.08); }
+  .plat-btn[data-p="cloud"].active { border-color: var(--cloud);  background: rgba(0,212,170,.08); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── MAIN LAYOUT ── */
+  .main {
+    position: relative; z-index: 1;
+    max-width: 1100px; margin: 0 auto;
+    padding: 2rem;
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+  @media(max-width: 768px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    position: sticky; top: 56px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .sidebar-head {
+    padding: 1rem 1.2rem;
+    font-family: var(--mono);
+    font-size: .7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-list { list-style: none; }
+  .sidebar-list li a {
+    display: flex; align-items: center; gap: .7rem;
+    padding: .7rem 1.2rem;
+    font-family: var(--mono);
+    font-size: .78rem;
+    color: var(--muted);
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    transition: all .15s;
+  }
+  .sidebar-list li a:hover { color: var(--text); background: var(--surface2); }
+  .sidebar-list li a.active-link { color: var(--text); }
+  .sidebar-list li a .s-num {
+    width: 18px; height: 18px; border-radius: 4px;
+    background: var(--surface2);
+    font-size: .65rem; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all .2s;
+  }
+  .sidebar-list li a.step-done .s-num { background: var(--done); color: #000; }
+
+  /* ── PANELS ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── SECTION ── */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 1.2rem;
+    overflow: hidden;
+    transition: border-color .3s;
+  }
+  .section:hover { border-color: #30363d; }
+
+  .sec-header {
+    padding: 1.2rem 1.5rem;
+    display: flex; align-items: center; gap: 1rem;
+    cursor: pointer; user-select: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color .2s;
+  }
+  .section.open .sec-header { border-bottom-color: var(--border); }
+
+  .sec-num {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: .85rem; font-weight: 700;
+    flex-shrink: 0;
+    transition: all .3s;
+  }
+  .sec-title { flex: 1; }
+  .sec-title h3 { font-size: 1rem; font-weight: 700; }
+  .sec-title p { font-size: .8rem; color: var(--muted); margin-top: .1rem; font-family: var(--mono); }
+
+  .sec-badge {
+    font-family: var(--mono); font-size: .7rem;
+    padding: .2rem .6rem; border-radius: 99px;
+    border: 1px solid; white-space: nowrap;
+  }
+  .sec-toggle {
+    width: 24px; height: 24px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 1.2rem;
+    transition: transform .25s;
+  }
+  .section.open .sec-toggle { transform: rotate(180deg); }
+
+  .sec-body {
+    display: none;
+    padding: 1.5rem;
+    animation: slideDown .2s ease;
+  }
+  .section.open .sec-body { display: block; }
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── CHECKLIST ── */
+  .checklist { list-style: none; }
+  .checklist li {
+    display: flex; align-items: flex-start; gap: .9rem;
+    padding: .75rem .5rem;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background .15s;
+    border-radius: 6px;
+  }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist li:hover { background: var(--surface2); }
+
+  .chk {
+    width: 20px; height: 20px; border-radius: 5px;
+    border: 1.5px solid var(--border);
+    flex-shrink: 0; margin-top: 1px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .2s; font-size: .75rem;
+    background: var(--bg);
+  }
+  .checklist li.done .chk { background: var(--done); border-color: var(--done); color: #000; font-weight: 700; }
+  .chk-content { flex: 1; }
+  .chk-content .chk-title {
+    font-size: .88rem; line-height: 1.5;
+    transition: color .2s;
+  }
+  .checklist li.done .chk-title { text-decoration: line-through; color: var(--muted); }
+  .chk-content .chk-note {
+    font-family: var(--mono); font-size: .73rem;
+    color: var(--muted); margin-top: .25rem;
+  }
+
+  /* ── CODE BLOCK ── */
+  .code-wrap {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 1rem 0;
+    overflow: hidden;
+  }
+  .code-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .5rem 1rem;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: .72rem; color: var(--muted);
+  }
+  .copy-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--muted); padding: .2rem .6rem; border-radius: 4px;
+    cursor: pointer; font-family: var(--mono); font-size: .7rem;
+    transition: all .15s;
+  }
+  .copy-btn:hover { border-color: var(--text); color: var(--text); }
+  .code-wrap pre {
+    padding: 1rem 1.2rem;
+    font-family: var(--mono); font-size: .8rem;
+    color: #7ee787; line-height: 1.8;
+    overflow-x: auto; white-space: pre;
+  }
+  .code-wrap pre .c  { color: #8b949e; }
+  .code-wrap pre .k  { color: #ff7b72; }
+  .code-wrap pre .s  { color: #a5d6ff; }
+  .code-wrap pre .v  { color: #ffa657; }
+  .code-wrap pre .cmd { color: #7ee787; }
+
+  /* ── ALERT BOX ── */
+  .alert {
+    padding: .9rem 1.1rem;
+    border-radius: 8px; margin: .8rem 0;
+    font-size: .83rem; line-height: 1.6;
+    display: flex; gap: .8rem;
+  }
+  .alert.warn  { background: rgba(255,123,84,.08); border: 1px solid rgba(255,123,84,.25); }
+  .alert.info  { background: rgba(0,212,170,.08);  border: 1px solid rgba(0,212,170,.25);  }
+  .alert.tip   { background: rgba(63,185,80,.08);  border: 1px solid rgba(63,185,80,.25);  }
+  .alert-icon  { font-size: 1rem; flex-shrink: 0; }
+  .alert p     { margin: 0; color: var(--text); }
+
+  /* ── COLOR ACCENTS PER PLATFORM ── */
+  [data-platform="vps"]    .sec-num { background: rgba(255,123,84,.15); color: var(--vps); }
+  [data-platform="docker"] .sec-num { background: rgba(36,150,237,.15); color: var(--docker); }
+  [data-platform="cloud"]  .sec-num { background: rgba(0,212,170,.15);  color: var(--cloud); }
+
+  [data-platform="vps"]    .chk:focus, [data-platform="vps"]    .checklist li:hover .chk { border-color: var(--vps); }
+  [data-platform="docker"] .checklist li:hover .chk { border-color: var(--docker); }
+  [data-platform="cloud"]  .checklist li:hover .chk { border-color: var(--cloud); }
+
+  /* section done state */
+  .section.sec-done { border-color: rgba(63,185,80,.3); }
+  .section.sec-done .sec-num { background: rgba(63,185,80,.15); color: var(--done); }
+
+  /* ── SUMMARY CARD ── */
+  .summary {
+    background: linear-gradient(135deg, rgba(63,185,80,.08), rgba(0,212,170,.05));
+    border: 1px solid rgba(63,185,80,.2);
+    border-radius: 14px;
+    padding: 2rem;
+    text-align: center;
+    margin-top: 2rem;
+  }
+  .summary h2 { font-size: 1.5rem; color: var(--done); margin-bottom: .5rem; }
+  .summary p  { color: var(--muted); font-family: var(--mono); font-size: .85rem; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #21262d; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-label">📦 Deploy Guide v1.0</div>
+  <h1>Panduan Deploy<br><span>Website Anda</span></h1>
+  <p>VPS · Docker · Cloud — step by step checklist</p>
+</div>
+
+<!-- GLOBAL PROGRESS -->
+<div class="global-progress">
+  <span class="label">Progress keseluruhan</span>
+  <div class="bar-wrap"><div class="bar-fill" id="globalBar"></div></div>
+  <span class="pct" id="globalPct">0%</span>
+</div>
+
+<!-- PLATFORM TABS -->
+<div class="platforms">
+  <button class="plat-btn active" data-p="vps">
+    <span class="dot" style="background:var(--vps)"></span> VPS / Nginx
+  </button>
+  <button class="plat-btn" data-p="docker">
+    <span class="dot" style="background:var(--docker)"></span> Docker
+  </button>
+  <button class="plat-btn" data-p="cloud">
+    <span class="dot" style="background:var(--cloud)"></span> Cloud (AWS/GCP/Azure)
+  </button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <!-- CONTENT -->
+  <div class="content-area">
+
+    <!-- ═══════════════════════════════════ VPS PANEL ═══ -->
+    <div class="panel active" id="panel-vps" data-platform="vps">
+
+      <div class="section open" id="vps-1">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">01</div>
+          <div class="sec-title"><h3>Persiapan Server</h3><p>Setup awal VPS baru</p></div>
+          <span class="sec-badge" style="color:var(--vps);border-color:var(--vps)">Wajib</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Beli / aktifkan VPS (Contabo, DigitalOcean, Biznet, dll)</div><div class="chk-note">Minimal: 1 vCPU, 1GB RAM, 20GB SSD</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Catat IP publik, username, dan password root</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Login via SSH dari terminal lokal</div><div class="chk-note">ssh root@IP_SERVER</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Update sistem operasi</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — update sistem</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="cmd">apt update && apt upgrade -y</span>
+<span class="cmd">apt install -y curl wget git unzip</span></pre>
+          </div>
+          <div class="alert warn"><div class="alert-icon">⚠️</div><p>Jangan pakai root untuk production. Buat user baru setelah login pertama.</p></div>
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat user baru non-root dan tambahkan ke grup sudo</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Setup SSH key authentication (nonaktifkan password login)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Konfigurasi firewall (UFW): buka port 22, 80, 443</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — user & firewall</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c"># Buat user baru</span>
+<span class="cmd">adduser deploy</span>
+<span class="cmd">usermod -aG sudo deploy</span>
+
+<span class="c"># Setup UFW</span>
+<span class="cmd">ufw allow OpenSSH</span>
+<span class="cmd">ufw allow 'Nginx Full'</span>
+<span class="cmd">ufw enable</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="vps-2">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">02</div>
+          <div class="sec-title"><h3>Install Nginx</h3><p>Web server sebagai reverse proxy</p></div>
+          <span class="sec-badge" style="color:var(--vps);border-color:var(--vps)">Core</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Install Nginx</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Verifikasi Nginx berjalan (buka IP di browser)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat file konfigurasi virtual host untuk domain Anda</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Enable site dan reload Nginx</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — install & konfigurasi Nginx</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="cmd">apt install -y nginx</span>
+<span class="cmd">systemctl enable nginx && systemctl start nginx</span>
+
+<span class="c"># Buat konfigurasi site</span>
+<span class="cmd">nano /etc/nginx/sites-available/mysite.conf</span></pre>
+          </div>
+          <div class="code-wrap">
+            <div class="code-bar"><span>nginx — contoh konfigurasi reverse proxy</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="k">server</span> {
+    <span class="v">listen</span> <span class="s">80</span>;
+    <span class="v">server_name</span> <span class="s">domainanda.com www.domainanda.com</span>;
+
+    <span class="v">location</span> / {
+        <span class="v">proxy_pass</span>         <span class="s">http://localhost:3000</span>;
+        <span class="v">proxy_http_version</span> <span class="s">1.1</span>;
+        <span class="v">proxy_set_header</span>   <span class="s">Upgrade $http_upgrade</span>;
+        <span class="v">proxy_set_header</span>   <span class="s">Connection 'upgrade'</span>;
+        <span class="v">proxy_cache_bypass</span> <span class="s">$http_upgrade</span>;
+    }
+}</pre>
+          </div>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — enable site</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="cmd">ln -s /etc/nginx/sites-available/mysite.conf /etc/nginx/sites-enabled/</span>
+<span class="cmd">nginx -t</span>
+<span class="cmd">systemctl reload nginx</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="vps-3">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">03</div>
+          <div class="sec-title"><h3>Deploy Aplikasi</h3><p>Upload dan jalankan kode Anda</p></div>
+          <span class="sec-badge" style="color:var(--vps);border-color:var(--vps)">Deploy</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Install Node.js / Python / PHP sesuai stack Anda</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Clone repository dari GitHub ke server</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Install dependencies (npm install / pip install)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat file .env dengan variabel production</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Install PM2 untuk menjalankan app Node.js secara background</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Jalankan aplikasi dengan PM2 dan set startup script</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — deploy Node.js app</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c"># Install Node.js (via nvm)</span>
+<span class="cmd">curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash</span>
+<span class="cmd">nvm install 20 && nvm use 20</span>
+
+<span class="c"># Clone & install</span>
+<span class="cmd">git clone https://github.com/user/repo.git /var/www/myapp</span>
+<span class="cmd">cd /var/www/myapp && npm install --production</span>
+
+<span class="c"># PM2</span>
+<span class="cmd">npm install -g pm2</span>
+<span class="cmd">pm2 start app.js --name "myapp"</span>
+<span class="cmd">pm2 startup && pm2 save</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="vps-4">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">04</div>
+          <div class="sec-title"><h3>SSL dengan Let's Encrypt</h3><p>HTTPS gratis dengan Certbot</p></div>
+          <span class="sec-badge" style="color:var(--done);border-color:var(--done)">Keamanan</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Pastikan DNS domain sudah mengarah ke IP server</div><div class="chk-note">Tunggu propagasi DNS (~5–30 menit)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Install Certbot</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Generate sertifikat SSL untuk domain</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Verifikasi auto-renewal aktif</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — Certbot SSL</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="cmd">apt install -y certbot python3-certbot-nginx</span>
+<span class="cmd">certbot --nginx -d domainanda.com -d www.domainanda.com</span>
+<span class="c"># Ikuti instruksi, pilih redirect HTTP → HTTPS</span>
+
+<span class="c"># Test auto-renewal</span>
+<span class="cmd">certbot renew --dry-run</span></pre>
+          </div>
+          <div class="alert tip"><div class="alert-icon">✅</div><p>Setelah selesai, website Anda sudah bisa diakses via <strong>https://domainanda.com</strong>!</p></div>
+        </div>
+      </div>
+
+    </div><!-- /panel-vps -->
+
+    <!-- ═══════════════════════════════════ DOCKER PANEL ═══ -->
+    <div class="panel" id="panel-docker" data-platform="docker">
+
+      <div class="section open" id="docker-1">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">01</div>
+          <div class="sec-title"><h3>Install Docker</h3><p>Setup Docker Engine di server</p></div>
+          <span class="sec-badge" style="color:var(--docker);border-color:var(--docker)">Setup</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Install Docker Engine (Ubuntu/Debian)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Tambahkan user ke grup docker (agar tidak perlu sudo)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Install Docker Compose v2</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Verifikasi instalasi: docker run hello-world</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — install Docker</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="cmd">curl -fsSL https://get.docker.com | sh</span>
+<span class="cmd">usermod -aG docker $USER</span>
+<span class="cmd">newgrp docker</span>
+<span class="cmd">docker run hello-world</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="docker-2">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">02</div>
+          <div class="sec-title"><h3>Buat Dockerfile</h3><p>Containerize aplikasi Anda</p></div>
+          <span class="sec-badge" style="color:var(--docker);border-color:var(--docker)">Build</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat Dockerfile di root project</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat .dockerignore (exclude node_modules, .env, dll)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Build image: docker build -t myapp .</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Test container lokal sebelum deploy</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>Dockerfile — Node.js</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c"># Stage 1: Build</span>
+<span class="k">FROM</span> <span class="s">node:20-alpine AS builder</span>
+<span class="k">WORKDIR</span> <span class="s">/app</span>
+<span class="k">COPY</span> <span class="s">package*.json ./</span>
+<span class="k">RUN</span> <span class="s">npm ci --only=production</span>
+<span class="k">COPY</span> <span class="s">. .</span>
+
+<span class="c"># Stage 2: Runtime</span>
+<span class="k">FROM</span> <span class="s">node:20-alpine</span>
+<span class="k">WORKDIR</span> <span class="s">/app</span>
+<span class="k">COPY --from=builder</span> <span class="s">/app .</span>
+<span class="k">EXPOSE</span> <span class="s">3000</span>
+<span class="k">CMD</span> <span class="s">["node", "server.js"]</span></pre>
+          </div>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — build & run</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="cmd">docker build -t myapp:latest .</span>
+<span class="cmd">docker run -d -p 3000:3000 --name myapp myapp:latest</span>
+<span class="cmd">docker logs myapp</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="docker-3">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">03</div>
+          <div class="sec-title"><h3>Docker Compose</h3><p>Multi-service: app + database + nginx</p></div>
+          <span class="sec-badge" style="color:var(--docker);border-color:var(--docker)">Compose</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat docker-compose.yml di root project</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Definisikan services: app, db, nginx</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat .env file dengan credentials database</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Jalankan semua services: docker compose up -d</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Verifikasi semua container running</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>docker-compose.yml</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="v">version:</span> <span class="s">'3.8'</span>
+
+<span class="v">services:</span>
+  <span class="v">app:</span>
+    <span class="v">build:</span> <span class="s">.</span>
+    <span class="v">restart:</span> <span class="s">unless-stopped</span>
+    <span class="v">environment:</span>
+      - <span class="s">DATABASE_URL=postgresql://user:pass@db:5432/mydb</span>
+    <span class="v">depends_on:</span>
+      - <span class="s">db</span>
+
+  <span class="v">db:</span>
+    <span class="v">image:</span> <span class="s">postgres:16-alpine</span>
+    <span class="v">restart:</span> <span class="s">unless-stopped</span>
+    <span class="v">volumes:</span>
+      - <span class="s">pgdata:/var/lib/postgresql/data</span>
+    <span class="v">environment:</span>
+      - <span class="s">POSTGRES_PASSWORD=${DB_PASS}</span>
+
+  <span class="v">nginx:</span>
+    <span class="v">image:</span> <span class="s">nginx:alpine</span>
+    <span class="v">ports:</span>
+      - <span class="s">"80:80"</span>
+      - <span class="s">"443:443"</span>
+    <span class="v">volumes:</span>
+      - <span class="s">./nginx.conf:/etc/nginx/conf.d/default.conf</span>
+
+<span class="v">volumes:</span>
+  <span class="v">pgdata:</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="docker-4">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">04</div>
+          <div class="sec-title"><h3>Push ke Registry & Deploy</h3><p>Docker Hub atau private registry</p></div>
+          <span class="sec-badge" style="color:var(--done);border-color:var(--done)">Production</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Login ke Docker Hub / registry</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Tag dan push image ke registry</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Pull image di server production dan jalankan</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Setup auto-restart: --restart unless-stopped</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — push & deploy</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c"># Push ke Docker Hub</span>
+<span class="cmd">docker login</span>
+<span class="cmd">docker tag myapp:latest username/myapp:latest</span>
+<span class="cmd">docker push username/myapp:latest</span>
+
+<span class="c"># Di server production</span>
+<span class="cmd">docker pull username/myapp:latest</span>
+<span class="cmd">docker compose pull && docker compose up -d</span></pre>
+          </div>
+          <div class="alert info"><div class="alert-icon">💡</div><p>Gunakan <strong>GitHub Actions</strong> untuk otomasi build + push + deploy setiap kali Anda push ke main branch.</p></div>
+        </div>
+      </div>
+
+    </div><!-- /panel-docker -->
+
+    <!-- ═══════════════════════════════════ CLOUD PANEL ═══ -->
+    <div class="panel" id="panel-cloud" data-platform="cloud">
+
+      <div class="section open" id="cloud-1">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">01</div>
+          <div class="sec-title"><h3>Pilih Layanan Cloud</h3><p>Tentukan platform dan tipe deployment</p></div>
+          <span class="sec-badge" style="color:var(--cloud);border-color:var(--cloud)">Perencanaan</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.8rem;margin-bottom:1rem">
+            <div style="background:rgba(255,153,0,.08);border:1px solid rgba(255,153,0,.2);border-radius:10px;padding:1rem">
+              <div style="color:#ff9900;font-weight:700;margin-bottom:.4rem">☁️ AWS</div>
+              <div style="font-size:.78rem;color:var(--muted);font-family:var(--mono)">EC2, ECS, Elastic Beanstalk, Amplify, Lambda</div>
+            </div>
+            <div style="background:rgba(66,133,244,.08);border:1px solid rgba(66,133,244,.2);border-radius:10px;padding:1rem">
+              <div style="color:#4285f4;font-weight:700;margin-bottom:.4rem">🌐 GCP</div>
+              <div style="font-size:.78rem;color:var(--muted);font-family:var(--mono)">Compute Engine, Cloud Run, App Engine, Firebase</div>
+            </div>
+            <div style="background:rgba(0,120,212,.08);border:1px solid rgba(0,120,212,.2);border-radius:10px;padding:1rem">
+              <div style="color:#0078d4;font-weight:700;margin-bottom:.4rem">⚡ Azure</div>
+              <div style="font-size:.78rem;color:var(--muted);font-family:var(--mono)">App Service, AKS, Azure Functions, Static Web Apps</div>
+            </div>
+          </div>
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat akun cloud dan aktifkan billing / free tier</div><div class="chk-note">AWS/GCP/Azure semua punya free tier untuk pemula</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Install CLI (AWS CLI / gcloud CLI / Azure CLI)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Konfigurasi credentials / login CLI</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Tentukan region server (pilih terdekat: ap-southeast-1 untuk Asia)</div></div></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="section" id="cloud-2">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">02</div>
+          <div class="sec-title"><h3>Deploy ke AWS</h3><p>EC2 + Elastic IP + Route 53</p></div>
+          <span class="sec-badge" style="color:#ff9900;border-color:#ff9900">AWS</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Launch EC2 instance (Ubuntu 22.04, t2.micro untuk free tier)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Buat & download key pair (.pem) untuk SSH</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Konfigurasi Security Group: buka port 22, 80, 443</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Attach Elastic IP agar IP tidak berubah saat restart</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">SSH ke instance dan deploy aplikasi (sama seperti VPS)</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — SSH ke EC2</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c"># Set permission key</span>
+<span class="cmd">chmod 400 mykey.pem</span>
+<span class="c"># Login ke EC2</span>
+<span class="cmd">ssh -i "mykey.pem" ubuntu@ec2-XX-XX-XX-XX.compute.amazonaws.com</span></pre>
+          </div>
+          <div class="alert info"><div class="alert-icon">🚀</div><p>Untuk deploy lebih mudah tanpa manage server, coba <strong>AWS Elastic Beanstalk</strong> atau <strong>AWS Amplify</strong> (khusus frontend).</p></div>
+        </div>
+      </div>
+
+      <div class="section" id="cloud-3">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">03</div>
+          <div class="sec-title"><h3>Deploy ke GCP Cloud Run</h3><p>Serverless container, bayar per request</p></div>
+          <span class="sec-badge" style="color:#4285f4;border-color:#4285f4">GCP</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Enable Cloud Run API dan Artifact Registry di GCP Console</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Build dan push Docker image ke Artifact Registry</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Deploy ke Cloud Run</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Set environment variables di Cloud Run</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Map custom domain ke Cloud Run service</div></div></li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-bar"><span>bash — deploy ke Cloud Run</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+            <pre><span class="c"># Login GCP</span>
+<span class="cmd">gcloud auth login</span>
+<span class="cmd">gcloud config set project PROJECT_ID</span>
+
+<span class="c"># Build & push image</span>
+<span class="cmd">gcloud builds submit --tag gcr.io/PROJECT_ID/myapp</span>
+
+<span class="c"># Deploy ke Cloud Run</span>
+<span class="cmd">gcloud run deploy myapp \</span>
+  <span class="cmd">  --image gcr.io/PROJECT_ID/myapp \</span>
+  <span class="cmd">  --platform managed \</span>
+  <span class="cmd">  --region asia-southeast1 \</span>
+  <span class="cmd">  --allow-unauthenticated</span></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="cloud-4">
+        <div class="sec-header" onclick="toggleSection(this)">
+          <div class="sec-num">04</div>
+          <div class="sec-title"><h3>Domain & DNS</h3><p>Hubungkan domain ke cloud service</p></div>
+          <span class="sec-badge" style="color:var(--cloud);border-color:var(--cloud)">Finalisasi</span>
+          <div class="sec-toggle">▾</div>
+        </div>
+        <div class="sec-body">
+          <ul class="checklist">
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Beli domain (Namecheap, Google Domains, Niagahoster, dll)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Tambahkan A record mengarah ke IP cloud / Load Balancer</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Tambahkan CNAME untuk www</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Aktifkan SSL/TLS (cloud provider biasanya otomatis)</div></div></li>
+            <li onclick="tick(this)"><div class="chk">✓</div><div class="chk-content"><div class="chk-title">Test akses domain dan verifikasi HTTPS berjalan</div></div></li>
+          </ul>
+          <div class="alert tip"><div class="alert-icon">✅</div><p>Website Anda sudah live! Gunakan <strong>Google PageSpeed Insights</strong> untuk cek performa dan <strong>SSL Labs</strong> untuk cek keamanan SSL.</p></div>
+        </div>
+      </div>
+
+    </div><!-- /panel-cloud -->
+
+  </div><!-- /content-area -->
+</div><!-- /main -->
+
+<script>
+// ─── STATE ───
+const state = {};
+
+function tick(li) {
+  li.classList.toggle('done');
+  updateProgress();
+  updateSidebar();
+}
+
+function toggleSection(header) {
+  const sec = header.closest('.section');
+  sec.classList.toggle('open');
+}
+
+// ─── PROGRESS ───
+function updateProgress() {
+  const allItems = document.querySelectorAll('.checklist li');
+  const done     = document.querySelectorAll('.checklist li.done');
+  const pct      = allItems.length ? Math.round(done.length / allItems.length * 100) : 0;
+  document.getElementById('globalBar').style.width = pct + '%';
+  document.getElementById('globalPct').textContent = pct + '%';
+
+  // per section done
+  document.querySelectorAll('.section').forEach(sec => {
+    const items = sec.querySelectorAll('.checklist li');
+    const doneI = sec.querySelectorAll('.checklist li.done');
+    if (items.length && doneI.length === items.length) sec.classList.add('sec-done');
+    else sec.classList.remove('sec-done');
+  });
+}
+
+// ─── SIDEBAR ───
+function buildSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const activePanel = document.querySelector('.panel.active');
+  if (!activePanel) return;
+
+  const sections = activePanel.querySelectorAll('.section');
+  let html = '<div class="sidebar-head">Langkah-langkah</div><ul class="sidebar-list">';
+  sections.forEach((sec, i) => {
+    const h3 = sec.querySelector('h3').textContent;
+    const num = (i+1).toString().padStart(2,'0');
+    html += `<li><a href="#" onclick="scrollToSection('${sec.id}');return false" class="${sec.classList.contains('sec-done')?'step-done':''}">
+      <span class="s-num">${num}</span>${h3}
+    </a></li>`;
+  });
+  html += '</ul>';
+  sidebar.innerHTML = html;
+}
+
+function updateSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const activePanel = document.querySelector('.panel.active');
+  if (!activePanel) return;
+  const sections = activePanel.querySelectorAll('.section');
+  const links = sidebar.querySelectorAll('.sidebar-list li a');
+  sections.forEach((sec, i) => {
+    if (links[i]) {
+      links[i].classList.toggle('step-done', sec.classList.contains('sec-done'));
+    }
+  });
+}
+
+function scrollToSection(id) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!document.getElementById(id).classList.contains('open')) {
+    document.getElementById(id).querySelector('.sec-header').click();
+  }
+}
+
+// ─── TABS ───
+document.querySelectorAll('.plat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.plat-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.p).classList.add('active');
+    buildSidebar();
+    updateProgress();
+  });
+});
+
+// ─── COPY ───
+function copyCode(btn) {
+  const pre = btn.closest('.code-wrap').querySelector('pre');
+  const text = pre.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+// ─── INIT ───
+buildSidebar();
+updateProgress();
+</script>
+</body>
+</html>
